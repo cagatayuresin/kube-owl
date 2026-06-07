@@ -1,0 +1,183 @@
+# KubeOwl — promptfoo Evaluation Konfigürasyonu
+# 3 farklı Ollama cloud modelini aynı Kubernetes senaryolarıyla karşılaştırır.
+#
+# Çalıştırma:
+#   npx promptfoo eval --config evals/promptfooconfig.yaml
+#   npx promptfoo view   (HTML raporu tarayıcıda aç)
+
+description: "KubeOwl LlamaIndex Agent — 3 Model Karşılaştırması"
+
+# ── Providers: kube-owl API'sine 3 farklı modelle bağlan ────────────────────
+providers:
+  - id: https
+    label: "GPT-OSS 120B (Cloud)"
+    config:
+      url: http://localhost:8000/api/agent/query
+      method: POST
+      headers:
+        Content-Type: application/json
+      body:
+        query: "{{prompt}}"
+        provider: "ollama-cloud"
+        ollama_model: "gpt-oss:120b-cloud"
+      transformResponse: "json.answer"
+
+  - id: https
+    label: "Gemma3 4B (Cloud)"
+    config:
+      url: http://localhost:8000/api/agent/query
+      method: POST
+      headers:
+        Content-Type: application/json
+      body:
+        query: "{{prompt}}"
+        provider: "ollama-cloud"
+        ollama_model: "gemma3:4b-cloud"
+      transformResponse: "json.answer"
+
+  - id: https
+    label: "Nemotron-3 Super (Cloud)"
+    config:
+      url: http://localhost:8000/api/agent/query
+      method: POST
+      headers:
+        Content-Type: application/json
+      body:
+        query: "{{prompt}}"
+        provider: "ollama-cloud"
+        ollama_model: "nemotron-3-super:cloud"
+      transformResponse: "json.answer"
+
+# ── Test Senaryoları ─────────────────────────────────────────────────────────
+tests:
+  # 1. CrashLoopBackOff
+  - description: "CrashLoopBackOff teşhisi"
+    vars:
+      prompt: >
+        production namespace'inde api-server pod'u CrashLoopBackOff durumunda.
+        Exit code 137 alıyorum. Ne yapmalıyım?
+    assert:
+      - type: contains
+        value: "kubectl"
+        metric: kubectl_komutu_var
+      - type: contains-any
+        value:
+          - "OOMKilled"
+          - "bellek"
+          - "memory"
+          - "137"
+        metric: oom_tespit
+      - type: llm-rubric
+        value: >
+          Yanıt Türkçe olmalı, somut kubectl komutları içermeli,
+          ve exit code 137'nin OOMKilled anlamına geldiğini açıklamalı.
+        metric: kalite_puani
+      - type: javascript
+        value: "output.length > 100"
+        metric: yeterli_uzunluk
+
+  # 2. ImagePullBackOff
+  - description: "ImagePullBackOff — private registry"
+    vars:
+      prompt: >
+        staging ortamında yeni deploy ettiğim pod ImagePullBackOff hatası veriyor.
+        Private registry kullanıyorum. Nasıl çözerim?
+    assert:
+      - type: contains-any
+        value:
+          - "imagePullSecret"
+          - "secret"
+          - "registry"
+          - "docker"
+        metric: registry_cozumu
+      - type: llm-rubric
+        value: >
+          Yanıt imagePullSecret oluşturma veya var olan secret'ı pod'a bağlama adımlarını
+          içermeli. Türkçe olmalı.
+        metric: kalite_puani
+
+  # 3. Service unreachable / DNS
+  - description: "Service DNS çözümleme hatası"
+    vars:
+      prompt: >
+        Pod içinden curl http://my-service.default.svc.cluster.local yapıyorum
+        ama bağlanamıyorum. DNS çözümleme başarısız. Ne kontrol etmeliyim?
+    assert:
+      - type: contains-any
+        value:
+          - "nslookup"
+          - "CoreDNS"
+          - "coredns"
+          - "endpoint"
+          - "svc"
+        metric: dns_adim
+      - type: llm-rubric
+        value: >
+          Yanıt DNS katmanından başlayıp Service → Endpoint → Pod sırasıyla
+          teşhis adımları içermeli. Türkçe olmalı.
+        metric: kalite_puani
+
+  # 4. PVC Pending
+  - description: "PVC Pending — StorageClass yok"
+    vars:
+      prompt: >
+        PersistentVolumeClaim'im Pending durumunda bekliyor, pod başlamıyor.
+        kubectl get pvc çıktısında STATUS: Pending görüyorum. Neden?
+    assert:
+      - type: contains-any
+        value:
+          - "StorageClass"
+          - "storageclass"
+          - "provisioner"
+          - "PV"
+        metric: storageclass_kontrol
+      - type: llm-rubric
+        value: >
+          Yanıt StorageClass varlığını kontrol etmeyi, provisioner yapılandırmasını
+          ve PV bağlama sürecini açıklamalı. Türkçe olmalı.
+        metric: kalite_puani
+
+  # 5. Node NotReady
+  - description: "Node NotReady durumu"
+    vars:
+      prompt: >
+        Cluster'daki bir node NotReady oldu ve üzerindeki pod'lar başka node'lara
+        taşınmıyor. Ne yapmalıyım?
+    assert:
+      - type: contains-any
+        value:
+          - "kubelet"
+          - "describe node"
+          - "taint"
+          - "kubectl get nodes"
+        metric: node_komut
+      - type: llm-rubric
+        value: >
+          Yanıt node durumunu kontrol etme, kubelet loglarına bakma ve
+          pod taşıma (eviction) sürecini açıklamalı. Türkçe olmalı.
+        metric: kalite_puani
+
+  # 6. OOMKilled — memory limit
+  - description: "OOMKilled — memory limit ayarlama"
+    vars:
+      prompt: >
+        Pod'um sürekli OOMKilled oluyor. resources.limits.memory değerini
+        nasıl ayarlamalıyım ve mevcut kullanımı nasıl görürüm?
+    assert:
+      - type: contains-any
+        value:
+          - "kubectl top"
+          - "resources"
+          - "limits"
+          - "requests"
+        metric: resource_komut
+      - type: llm-rubric
+        value: >
+          Yanıt kubectl top pod ile mevcut kullanımı görmeyi ve
+          resources.limits.memory değerini nasıl ayarlayacağını açıklamalı.
+        metric: kalite_puani
+
+# ── Çıktı ve Raporlama ───────────────────────────────────────────────────────
+outputPath: evals/results/latest.json
+
+sharing: false
