@@ -1,0 +1,30 @@
+services:
+  kube-owl:
+    build: .
+    image: kube-owl:latest
+    container_name: kube-owl
+    ports:
+      - "8000:8000"
+    # Secrets and configuration come from the local .env file at runtime;
+    # nothing sensitive is baked into the image.
+    env_file:
+      - .env
+    environment:
+      # In-container path overrides (differ from the host-side .env values).
+      - OLLAMA_BASE_URL=http://host.docker.internal:11434
+      - UPLOAD_DIR=/app/data/uploads
+      - CHROMA_PERSIST_DIR=/app/data/chromadb
+      - SESSIONS_FILE=/app/data/sessions.json
+    volumes:
+      - ./data:/app/data
+      - ./runbooks:/app/runbooks
+    extra_hosts:
+      # Reach the host's Ollama from inside the container on Linux.
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s

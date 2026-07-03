@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# Environment variables (never commit real keys)
+.env
+
+# Data directories (generated at runtime)
+data/chromadb/
+data/uploads/
+data/documents.json
+data/sessions.json
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.claude/
+.coverage
+coverage.xml
+htmlcov/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+

@@ -1,0 +1,42 @@
+# SECRETS — never bake these into the image
+.env
+.env.*
+!.env.example
+
+# VCS / CI
+.git
+.github
+.gitignore
+.gitleaks.toml
+.pre-commit-config.yaml
+
+# Runtime data (mounted as volumes, never baked in)
+data/
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage.xml
+
+# Tests and docs not needed at runtime
+tests/
+README.md
+SECURITY.md
+LICENSE
+
+# Docker files themselves
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+.claude/

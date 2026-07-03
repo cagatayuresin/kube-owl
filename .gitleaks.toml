@@ -1,0 +1,10 @@
+# Gitleaks configuration — extends the default ruleset.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Files that legitimately contain key-shaped placeholder strings"
+paths = [
+  '''\.env\.example''',
+  '''tests/.*''', # tests use clearly fake credentials (e.g. sk-test-000)
+]
